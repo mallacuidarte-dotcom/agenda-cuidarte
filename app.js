@@ -620,7 +620,52 @@
       return horaAMinutos(a.horaInicio) - horaAMinutos(b.horaInicio);
     });
 
-    return resultado;
+    // ========================================================
+    // DEDUPLICACIÓN
+    // --------------------------------------------------------
+    // Articulación a veces mete filas duplicadas en el Sheets por
+    // error humano (misma actividad, hora, lugar, etc. repetida).
+    // Aquí descartamos duplicados exactos por una CLAVE COMPUESTA:
+    // fecha + territorio + actividad + horas + lugar + responsable.
+    //
+    // Normalizamos cada campo (minúsculas, sin tildes) para que
+    // "Comuna 15" y "comuna 15 " cuenten como lo mismo.
+    //
+    // Si una actividad está escrita distinto (mayúsculas, acentos,
+    // espacios extras), igual se detecta como duplicado.
+    //
+    // Si cambia aunque sea un campo (hora distinta, lugar distinto,
+    // responsable distinto), NO se considera duplicado — se asume
+    // que es una actividad diferente aunque se llame igual.
+    // ========================================================
+    const vistas = new Set();
+    const deduplicadas = [];
+    let descartadasDup = 0;
+    for (const act of resultado) {
+      const clave = [
+        act.fechaKey,
+        normalizar(act.territorio),
+        normalizar(act.actividad),
+        normalizar(act.horaInicio),
+        normalizar(act.horaFin),
+        normalizar(act.lugar),
+        normalizar(act.responsable)
+      ].join('|');
+      if (vistas.has(clave)) {
+        descartadasDup++;
+        continue;
+      }
+      vistas.add(clave);
+      deduplicadas.push(act);
+    }
+    if (descartadasDup > 0) {
+      console.info(
+        '[Agenda Cuidarte] Deduplicación: se descartaron ' + descartadasDup +
+        ' filas duplicadas del Sheets. Quedaron ' + deduplicadas.length + ' únicas.'
+      );
+    }
+
+    return deduplicadas;
   }
 
   /**
